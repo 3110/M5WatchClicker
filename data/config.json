@@ -1,0 +1,28 @@
+{
+  "presentation_sec": 1800,
+  "alerts": [
+    {
+      "before_sec": 300,
+      "enabled": true
+    },
+    {
+      "before_sec": 60,
+      "enabled": true
+    }
+  ],
+  "swipe_keys": {
+    "next": "LEFT",
+    "prev": "RIGHT"
+  },
+  "brightness": 80,
+  "dim_brightness": 10,
+  "wifi": {
+    "ssid": "",
+    "password": ""
+  },
+  "ntp": {
+    "server": "ntp.nict.jp",
+    "timezone": "JST-9"
+  },
+  "date_locale": "ja"
+}

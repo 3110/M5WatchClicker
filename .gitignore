@@ -1,0 +1,20 @@
+# PlatformIO
+.pio
+.cache
+.dummy
+compile_commands.json
+
+# VSCode(自動生成・環境依存のもの)
+.vscode/.browse.c_cpp.db*
+.vscode/c_cpp_properties.json
+.vscode/launch.json
+.vscode/ipch
+
+# Claude Code のローカル設定
+.claude/settings.local.json
+
+# OS
+.DS_Store
+
+# firmwware
+firmware/*.bin
