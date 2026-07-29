@@ -142,8 +142,11 @@ void AppConfig::applyDefaults() {
     this->_alerts.clear();
     this->_alerts.push_back(AlertSetting{5 * 60, true});
     this->_alerts.push_back(AlertSetting{1 * 60, true});
-    this->_nextKeyName = "RIGHT";
-    this->_prevKeyName = "LEFT";
+    // 左スワイプ=次へ / 右スワイプ=戻る(data/config.json と README に合わせる)。
+    // M5Burner で書き込んだ場合は config.json が無くこの既定値で動くため、
+    // ここがドキュメントとずれていると挙動が食い違う
+    this->_nextKeyName = "LEFT";
+    this->_prevKeyName = "RIGHT";
     this->_brightness = 80;
     this->_dimBrightness = 10;
     this->_wifiSsid = "";
