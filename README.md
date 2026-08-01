@@ -24,8 +24,8 @@ start your slideshow.
 
 ## Features
 
-- **Swipe to change slides** — brush left or right across the screen for next and
-  previous. It sends real arrow keys, so it works with **anything driven by the
+- **Swipe to change slides** — brush right across the screen for the next slide,
+  left to go back. It sends real arrow keys, so it works with **anything driven by the
   keyboard**: PowerPoint, Keynote, Google Slides, PDF viewers (keys are
   configurable)
 - **Remaining time you don't have to read** — the ring drains clockwise from 12
@@ -130,8 +130,8 @@ time.
 
 | Action | Result |
 |---|---|
-| Swipe left | Next slide |
-| Swipe right | Previous slide |
+| Swipe right | Next slide |
+| Swipe left | Previous slide |
 | BtnB (right) | Start / stop |
 | Hold BtnA (left) | Reset (re-applies the configured talk length) |
 | Hold both buttons | Reset (same) |
@@ -217,7 +217,7 @@ file at once with `pio run -t uploadfs`.
     { "before_sec": 300, "enabled": true },
     { "before_sec": 60,  "enabled": true }
   ],
-  "swipe_keys": { "next": "LEFT", "prev": "RIGHT" },
+  "swipe_keys": { "next": "RIGHT", "prev": "LEFT" },
   "brightness": 80,
   "dim_brightness": 10,
   "wifi": { "ssid": "", "password": "" },
@@ -231,8 +231,8 @@ file at once with `pio run -t uploadfs`.
 | `presentation_sec` | Talk length in seconds. 10 s – 90 min |
 | `alerts[].before_sec` | Seconds remaining when the alert fires. **List them earliest first** |
 | `alerts[].enabled` | Whether that alert is active |
-| `swipe_keys.next` | Key sent by a **left** swipe. Default `LEFT` |
-| `swipe_keys.prev` | Key sent by a **right** swipe. Default `RIGHT` |
+| `swipe_keys.next` | Key sent by a **right** swipe (next slide). Default `RIGHT` |
+| `swipe_keys.prev` | Key sent by a **left** swipe (previous slide). Default `LEFT` |
 | | Available keys: `RIGHT` `LEFT` `UP` `DOWN` `PAGE_UP` `PAGE_DOWN` `SPACE` `ENTER` |
 | `brightness` | Normal screen brightness (%) |
 | `dim_brightness` | Brightness after 5 s of inactivity (%) |
