@@ -142,6 +142,12 @@ void AppConfig::applyDefaults() {
     this->_alerts.clear();
     this->_alerts.push_back(AlertSetting{5 * 60, true});
     this->_alerts.push_back(AlertSetting{1 * 60, true});
+    // 右スワイプ=次へ(RIGHT キー)/ 左スワイプ=戻る(LEFT キー)。
+    // 画面にスライドが映っているわけではないので「指でページを送る」比喩は
+    // 成立せず、リモコンと同じ「右=進む」の方が自然、という判断。
+    // 送るキー名と向きが一致するので config を読んだだけで挙動が分かる。
+    // M5Burner で書き込んだ場合は config.json が無くこの既定値で動くため、
+    // ここがドキュメントとずれていると挙動が食い違う
     this->_nextKeyName = "RIGHT";
     this->_prevKeyName = "LEFT";
     this->_brightness = 80;

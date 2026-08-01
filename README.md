@@ -24,8 +24,8 @@ start your slideshow.
 
 ## Features
 
-- **Swipe to change slides** — brush left or right across the screen for next and
-  previous. It sends real arrow keys, so it works with **anything driven by the
+- **Swipe to change slides** — brush right across the screen for the next slide,
+  left to go back. It sends real arrow keys, so it works with **anything driven by the
   keyboard**: PowerPoint, Keynote, Google Slides, PDF viewers (keys are
   configurable)
 - **Remaining time you don't have to read** — the ring drains clockwise from 12
@@ -60,40 +60,65 @@ start your slideshow.
 
 ## Setup
 
-Shared board settings come from a submodule (`config/`), so clone with
-`--recursive`.
+Here is the path from a fresh device to your first talk. **For the timer and slide
+control you only need to flash and pair** — the Wi-Fi step is optional and only
+affects the clock display.
 
-```sh
-git clone --recursive https://github.com/3110/M5WatchClicker.git
-cd M5WatchClicker
-```
+### 1. Flash the firmware
 
-If you forgot `--recursive`, fetch it afterwards:
-
-```sh
-git submodule update --init --recursive
-```
-
-**1. Write the configuration file (first time only)**
-
-```sh
-pio run -t uploadfs
-```
-
-**2. Flash the firmware**
-
-```sh
-pio run -t upload
-```
+Open [M5Burner](https://docs.m5stack.com/en/uiflow/m5burner/intro), find
+**M5WatchClicker** under the StopWatch category, and press **Burn**.
 
 > **Entering download mode**: hold the power button for about 2 seconds until the
-> green LED lights, then run `upload`.
+> green LED lights, then start the flash.
 
-**3. Pair**
+To build it yourself, see [Development](#development).
+
+### 2. Pair with your computer
 
 On boot the Bluetooth icon blinks, waiting to pair. Select **M5WatchClicker** in
 your computer's Bluetooth settings (the icon goes solid once connected). After the
 first pairing it reconnects by itself every time you power on.
+
+It shows up as an ordinary keyboard, so there is no driver or app to install.
+Start your slideshow and brush left or right across the screen to move between
+slides.
+
+### 3. Set your talk length and warnings
+
+Swipe up or down to open the settings screen (only while the timer is stopped).
+Three items, top to bottom: **TIME (talk length) / ALERT 1 / ALERT 2**.
+
+1. **Tap** the item you want to change (a short press of both buttons also moves
+   the selection)
+2. Adjust with **BtnA (−) / BtnB (+)**. Hold a button and the step grows:
+   1 s → 5 s → 15 s → 1 min → 5 min
+3. For big jumps, **trace around the outer rim** — 10-second steps, with a small
+   buzz and a catch on every five-minute mark
+4. To silence a warning, tap the **ON/OFF button** at the right of that item
+5. Swipe up or down to **save and return** to the timer
+
+Settings are stored on the device and survive a power cycle. See
+[Settings screen](#settings-screen) for the details.
+
+### 4. Set the clock (optional)
+
+Configure Wi-Fi if you want the `NOW` / `END` and date displays. **The timer and
+slide control work fine without it.**
+
+1. Get a serial connection ready on your computer (115200 baud — M5Burner's serial
+   monitor, `screen`, CoolTerm, anything)
+2. **Hold BtnA while powering on.** The screen shows `WiFi SETUP`
+3. At the `SSID>` prompt type your SSID and press Enter, then your password at
+   `PASSWORD>`
+4. Once saved it connects, fetches the time over NTP, and writes it into the
+   built-in RTC
+
+The credentials stay on the device, so every later boot syncs automatically. Press
+**BtnB** if you want to skip the setup and boot normally.
+
+The `NTP` / `RTC` labels near the bottom of the screen tell you whether the sync
+worked (see [Reading the screen](#reading-the-screen)).
 
 ## Usage
 
@@ -105,8 +130,8 @@ time.
 
 | Action | Result |
 |---|---|
-| Swipe left | Next slide |
-| Swipe right | Previous slide |
+| Swipe right | Next slide |
+| Swipe left | Previous slide |
 | BtnB (right) | Start / stop |
 | Hold BtnA (left) | Reset (re-applies the configured talk length) |
 | Hold both buttons | Reset (same) |
@@ -175,8 +200,15 @@ it is fixed. The firmware never silently rewrites what you typed.
 
 ## Configuration file (`data/config.json`)
 
-Written to the device's LittleFS by `pio run -t uploadfs`. Changes made in the
-on-device settings screen are saved back to the same file.
+Changes made in the on-device settings screen are stored as this file on the
+device's LittleFS. With a development environment you can also write the whole
+file at once with `pio run -t uploadfs`.
+
+> After flashing with M5Burner the file does not exist yet, so the device starts
+> with **defaults**. Talk length and warnings are set from the
+> [settings screen](#settings-screen) and Wi-Fi from the
+> [serial console](#4-set-the-clock-optional) — both are saved on the device, so
+> there is no need to edit this file by hand.
 
 ```json
 {
@@ -185,7 +217,7 @@ on-device settings screen are saved back to the same file.
     { "before_sec": 300, "enabled": true },
     { "before_sec": 60,  "enabled": true }
   ],
-  "swipe_keys": { "next": "LEFT", "prev": "RIGHT" },
+  "swipe_keys": { "next": "RIGHT", "prev": "LEFT" },
   "brightness": 80,
   "dim_brightness": 10,
   "wifi": { "ssid": "", "password": "" },
@@ -199,8 +231,8 @@ on-device settings screen are saved back to the same file.
 | `presentation_sec` | Talk length in seconds. 10 s – 90 min |
 | `alerts[].before_sec` | Seconds remaining when the alert fires. **List them earliest first** |
 | `alerts[].enabled` | Whether that alert is active |
-| `swipe_keys.next` | Key sent by a **left** swipe. Default `LEFT` |
-| `swipe_keys.prev` | Key sent by a **right** swipe. Default `RIGHT` |
+| `swipe_keys.next` | Key sent by a **right** swipe (next slide). Default `RIGHT` |
+| `swipe_keys.prev` | Key sent by a **left** swipe (previous slide). Default `LEFT` |
 | | Available keys: `RIGHT` `LEFT` `UP` `DOWN` `PAGE_UP` `PAGE_DOWN` `SPACE` `ENTER` |
 | `brightness` | Normal screen brightness (%) |
 | `dim_brightness` | Brightness after 5 s of inactivity (%) |
@@ -237,6 +269,22 @@ pio device monitor    # open this first, then power on while holding BtnA
 
 ## Development
 
+To build it yourself you need [PlatformIO](https://platformio.org/).
+
+Shared board settings come from a submodule (`config/`), so clone with
+`--recursive`.
+
+```sh
+git clone --recursive https://github.com/3110/M5WatchClicker.git
+cd M5WatchClicker
+```
+
+If you forgot `--recursive`, fetch it afterwards:
+
+```sh
+git submodule update --init --recursive
+```
+
 ```sh
 pio run                  # build
 pio run -t upload        # flash the firmware
@@ -244,6 +292,9 @@ pio run -t uploadfs      # write data/config.json to LittleFS
 pio device monitor       # serial monitor (115200)
 ./tests/run_tests.sh     # host tests (verify logic on your PC)
 ```
+
+> **Entering download mode**: hold the power button for about 2 seconds until the
+> green LED lights, then run `upload`.
 
 Timer, input, and alert logic run as plain host builds against a mocked
 M5Unified, so 24 behavioral scenarios are verified on a laptop in about a second.

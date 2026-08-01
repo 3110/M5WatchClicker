@@ -11,8 +11,8 @@
     }
   ],
   "swipe_keys": {
-    "next": "LEFT",
-    "prev": "RIGHT"
+    "next": "RIGHT",
+    "prev": "LEFT"
   },
   "brightness": 80,
   "dim_brightness": 10,
