@@ -73,6 +73,9 @@ private:
 
     void poll();
 
+    // 電源オフ中も RTC/IMU の電源(LDO 3.3V)を保持するよう M5PM1 を設定する
+    void keepRtcPoweredWhileOff();
+
     // LiPo の電圧-残量近似カーブ(区分線形)。
     // 外部給電中は充電電圧で高めに出る点に注意(フュエルゲージ非搭載のため)
     static int percentFromMilliVolts(uint16_t mv);
