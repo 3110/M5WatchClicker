@@ -3,6 +3,7 @@
 #include <M5Unified.h>
 #include <WiFi.h>
 #include <esp_sntp.h>
+#include <sys/time.h>
 #include <time.h>
 
 #include "app_config.hpp"
@@ -128,26 +129,10 @@ void TimeSync::begin(AppConfig& config) {
         if (M5.Rtc.getVoltLow()) {
             M5_LOGW("TimeSync: RTC volt-low flag is set (time may be stale)");
         }
-        // 壊れた値でシステム時刻を汚さないよう、先に妥当性を確認する
-        m5::rtc_datetime_t raw;
-        const bool rtcUsable = M5.Rtc.getDateTime(&raw) && isPlausibleRtc(raw);
-        if (rtcUsable) {
-            M5_LOGI("TimeSync: RTC holds %04d-%02d-%02d %02d:%02d:%02d (UTC)",
-                    raw.date.year, raw.date.month, raw.date.date, raw.time.hours,
-                    raw.time.minutes, raw.time.seconds);
-            M5.Rtc.setSystemTimeFromRtc();
-        } else {
-            M5_LOGW("TimeSync: RTC value is broken (%04d-%02d-%02d %02d:%02d), "
-                    "ignoring it",
-                    raw.date.year, raw.date.month, raw.date.date, raw.time.hours,
-                    raw.time.minutes);
-        }
-        // setSystemTimeFromRtc() は内部で TZ を "GMT0" に差し替えてから復元するが、
-        // 退避に getenv() が返すポインタを使っているため、復元時には既に
-        // "GMT0" に上書きされている(さらに復元後の tzset() も無い)。
-        // 結果 TZ が UTC のまま残り時計が UTC 表示になるので、ここで戻す
-        setenv("TZ", config.timezone().c_str(), 1);
-        tzset();
+        // 壊れた値でシステム時刻を汚さないよう、妥当性を確認してから反映する。
+        // M5.begin() は RTC の値を検査せずにシステム時刻へ入れているため、
+        // 壊れていた場合はここでシステム時刻を無効値に戻す
+        this->restoreSystemTimeFromRtc();
 
         // 復元できたかどうかを残す(時計が出ない原因の切り分け用)
         const time_t restored = time(nullptr);
@@ -218,7 +203,9 @@ void TimeSync::update() {
                 // 読むため。ローカル時刻を書くと起動のたびに時差分ずれる)
                 struct tm utcTime;
                 gmtime_r(&nowEpoch, &utcTime);
+                // 0.2.x の setDateTime() は戻り値が無いので読み戻しで確認する
                 M5.Rtc.setDateTime(&utcTime);
+                this->verifyRtcWrite(nowEpoch);
 
                 struct tm localTime;
                 localtime_r(&nowEpoch, &localTime);
@@ -252,9 +239,8 @@ void TimeSync::finish(Status status, bool wifiStarted) {
         M5.Rtc.isEnabled()) {
         // 同期に失敗したときは RTC の値をシステム時刻へ入れ直す。
         // WiFi/SNTP の初期化でシステム時刻が触られていても時計を出せるようにする
-        M5.Rtc.setSystemTimeFromRtc();
-        setenv("TZ", this->_config->timezone().c_str(), 1);
-        tzset();
+        // (壊れた RTC の値は入れない)
+        this->restoreSystemTimeFromRtc();
         struct tm localTime;
         if (this->getLocalTime(&localTime)) {
             M5_LOGI("TimeSync: fell back to RTC %04d-%02d-%02d %02d:%02d:%02d",
@@ -264,6 +250,61 @@ void TimeSync::finish(Status status, bool wifiStarted) {
         } else {
             M5_LOGW("TimeSync: no usable time after failure");
         }
+    }
+}
+
+bool TimeSync::restoreSystemTimeFromRtc() {
+    m5::rtc_datetime_t raw;
+    const bool rtcUsable = M5.Rtc.getDateTime(&raw) && isPlausibleRtc(raw);
+    if (rtcUsable) {
+        M5_LOGI("TimeSync: RTC holds %04d-%02d-%02d %02d:%02d:%02d (UTC)",
+                raw.date.year, raw.date.month, raw.date.date, raw.time.hours,
+                raw.time.minutes, raw.time.seconds);
+        M5.Rtc.setSystemTimeFromRtc();
+    } else {
+        M5_LOGW("TimeSync: RTC value is broken (%04d-%02d-%02d %02d:%02d), "
+                "ignoring it",
+                raw.date.year, raw.date.month, raw.date.date, raw.time.hours,
+                raw.time.minutes);
+        // M5.begin() などが壊れた値を入れていると、変換結果が偶然
+        // 2016 年以降になって「有効な時刻」として表示されかねない。
+        // 無効値(エポック 0)に戻して時計を出さないようにする
+        const timeval zero = {0, 0};
+        settimeofday(&zero, nullptr);
+    }
+    // setSystemTimeFromRtc() は内部で TZ を "GMT0" に差し替えてから復元するが、
+    // 退避に getenv() が返すポインタを使っているため、復元時には既に
+    // "GMT0" に上書きされている(さらに復元後の tzset() も無い)。
+    // 結果 TZ が UTC のまま残り時計が UTC 表示になるので、ここで戻す
+    if (this->_config != nullptr) {
+        setenv("TZ", this->_config->timezone().c_str(), 1);
+        tzset();
+    }
+    return rtcUsable;
+}
+
+void TimeSync::verifyRtcWrite(time_t expectedEpoch) const {
+    // 書き込みに失敗していると次回オフライン起動で時計が出ないので、
+    // 読み戻して確かめておく(原因の切り分け用)
+    m5::rtc_datetime_t back;
+    if (!M5.Rtc.getDateTime(&back) || !isPlausibleRtc(back)) {
+        M5_LOGW("TimeSync: RTC write failed (read-back is invalid)");
+        return;
+    }
+    struct tm backUtc = {};
+    backUtc.tm_year = back.date.year - 1900;
+    backUtc.tm_mon = back.date.month - 1;
+    backUtc.tm_mday = back.date.date;
+    backUtc.tm_hour = back.time.hours;
+    backUtc.tm_min = back.time.minutes;
+    backUtc.tm_sec = back.time.seconds;
+    const long diff = (long)(utcToEpoch(backUtc) - expectedEpoch);
+    if (diff < -2 || diff > 2) {
+        M5_LOGW("TimeSync: RTC read-back mismatch (%ld sec)", diff);
+    } else {
+        M5_LOGI("TimeSync: RTC updated %04d-%02d-%02d %02d:%02d:%02d (UTC)",
+                back.date.year, back.date.month, back.date.date,
+                back.time.hours, back.time.minutes, back.time.seconds);
     }
 }
 

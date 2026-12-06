@@ -67,4 +67,11 @@ private:
     uint32_t _startedAtMs = 0;
 
     void finish(Status status, bool wifiStarted);
+
+    // RTC の値が妥当ならシステム時刻へ反映し、壊れていればシステム時刻を
+    // 無効値に戻す。TZ も設定し直す。反映できたら true
+    bool restoreSystemTimeFromRtc();
+
+    // NTP で得た時刻を RTC に書いた後、読み戻して結果をログに出す
+    void verifyRtcWrite(time_t expectedEpoch) const;
 };
