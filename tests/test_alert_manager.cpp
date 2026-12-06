@@ -58,15 +58,15 @@ int main() {
         runCountdown(am, 310000, 295000);  // 5:10 → 4:55
         runIdle(am, 295000, 1000);         // 振動を最後まで消化
         const auto& h = M5.Power.history;
-        bool ok = (h.size() == 2) && h[0].strength == 200 && h[1].strength == 0;
+        bool ok = (h.size() == 2) && h[0].strength == 255 && h[1].strength == 0;
         // ON の時間もざっくり検証(10ms 刻みなので ±20ms 許容)
         if (ok) {
             const auto near = [](uint32_t a, uint32_t b) {
                 return (a > b ? a - b : b - a) <= 20;
             };
-            ok = near(h[1].atMs - h[0].atMs, 150);
+            ok = near(h[1].atMs - h[0].atMs, 300);
         }
-        check("5min threshold fires short1 (200, x1)", ok);
+        check("5min threshold fires short1 (255, x1)", ok);
 
         // 2. 同じ閾値は再発火しない
         const size_t callCount = M5.Power.history.size();
@@ -74,14 +74,14 @@ int main() {
         check("no refire below threshold",
               M5.Power.history.size() == callCount);
 
-        // 3. 1分閾値で short2(強度200 x2)が再生される
+        // 3. 1分閾値で short2(強度255 x2)が再生される
         M5.Power.history.clear();
         runCountdown(am, 65000, 55000);  // 1:05 → 0:55
         runIdle(am, 55000, 1500);
         const auto& h3 = M5.Power.history;
-        bool ok3 = h3.size() == 4 && h3[0].strength == 200 &&
-                   h3[2].strength == 200 && h3[3].strength == 0;
-        check("1min threshold fires short2 (200, x2)", ok3);
+        bool ok3 = h3.size() == 4 && h3[0].strength == 255 &&
+                   h3[2].strength == 255 && h3[3].strength == 0;
+        check("1min threshold fires short2 (255, x2)", ok3);
 
         // 4. 時間切れ(残り0)で long3(強度255 x3)が再生される
         M5.Power.history.clear();
