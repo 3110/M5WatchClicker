@@ -250,8 +250,11 @@ void TimerScreen::drawAlertMarkers(M5Canvas& canvas) {
     const int32_t rLabel =
         radius - RING_MARGIN_PX - RING_WIDTH_PX - ALERT_LABEL_INSET;
 
-    const bool timeValid = this->_timeSync.isTimeValid();
-    const time_t nowEpoch = timeValid ? time(nullptr) : 0;
+    // 現在時刻は getLocalTime() から取る。システム時刻が無効で RTC を直接
+    // 読んだ場合でも、time(nullptr)(1970 年付近)ではなく正しい値になる
+    struct tm nowLocal;
+    time_t nowEpoch = 0;
+    const bool timeValid = this->_timeSync.getLocalTime(&nowLocal, &nowEpoch);
 
     canvas.setTextDatum(middle_center);
     canvas.setFont(&fonts::Font2);
