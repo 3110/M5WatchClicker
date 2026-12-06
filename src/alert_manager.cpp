@@ -37,11 +37,11 @@ void AlertManager::playPattern(const VibrationPattern& pattern) {
 }
 
 VibrationPattern AlertManager::shortPattern(uint8_t count) {
-    return VibrationPattern{200, 150, 150, count};
+    return VibrationPattern{255, 300, 300, count};
 }
 
 VibrationPattern AlertManager::timeUpPattern(uint8_t count) {
-    return VibrationPattern{255, 400, 250, count};
+    return VibrationPattern{255, 600, 250, count};
 }
 
 VibrationPattern AlertManager::tickPattern() {
