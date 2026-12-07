@@ -84,6 +84,36 @@ int32_t itemY(int index) {
     return ITEM_TOP + index * (ITEM_H + ITEM_GAP);
 }
 
+// 上下スワイプ専用の帯。項目枠の幅で、最上段の枠より上(タイトル)と
+// 最下段の枠より下(ヒント文)。ここから始めたドラッグはダイヤルにしない。
+// 外周のダイヤルリング付近(中心から DIAL_RING_ZONE_RADIUS より外)は除く
+constexpr int32_t DIAL_RING_ZONE_RADIUS = 205;
+
+bool isSwipeZone(int32_t x, int32_t y, int32_t cx, int32_t cy,
+                 int32_t itemsBottom) {
+    if (x < BOX_X || x >= BOX_X + BOX_W) {
+        return false;
+    }
+    const int32_t dx = x - cx;
+    const int32_t dy = y - cy;
+    if (dx * dx + dy * dy >= DIAL_RING_ZONE_RADIUS * DIAL_RING_ZONE_RADIUS) {
+        return false;
+    }
+    return y < ITEM_TOP || y >= itemsBottom;
+}
+
+// ダイヤルの刻み(秒)。一周の範囲が短いときに固定 10 秒刻みだと
+// 1 刻み = 一周近くになって回しても値が動かないため、範囲に応じて細かくする
+int32_t dialStepSec(uint16_t maxSec) {
+    if (maxSec <= 120) {
+        return 1;
+    }
+    if (maxSec <= 600) {
+        return 5;
+    }
+    return 10;
+}
+
 }  // namespace
 
 SettingsScreen::SettingsScreen(AppConfig& config, PresenterTimer& timer,
@@ -236,6 +266,13 @@ bool SettingsScreen::updateDial(const m5::touch_detail_t& detail) {
         if (this->hitTestItem(detail.base_x, detail.base_y) >= 0) {
             return false;  // 項目枠から始まったものはタップ/選択として扱う
         }
+        // タイトル(SETTINGS)の帯やヒント文の帯から始まったものは、
+        // 上下スワイプ(保存して戻る)のためにダイヤルにしない
+        const int32_t itemsBottom = itemY(this->itemCount() - 1) + ITEM_H;
+        if (isSwipeZone(detail.base_x, detail.base_y, DIAL_CENTER_X,
+                        DIAL_CENTER_Y, itemsBottom)) {
+            return false;
+        }
         const float dx = (float)(detail.base_x - DIAL_CENTER_X);
         const float dy = (float)(detail.base_y - DIAL_CENTER_Y);
         if (sqrtf(dx * dx + dy * dy) < (float)DIAL_MIN_RADIUS) {
@@ -283,17 +320,17 @@ bool SettingsScreen::updateDial(const m5::touch_detail_t& detail) {
 
     this->_dialCarrySec += deltaDeg * (float)maxSec / 360.0f;
 
-    // ダイヤルは DIAL_STEP_SEC 刻みでしか動かさない。
+    // ダイヤルは dialStepSec() 刻みでしか動かさない。
     // 細かい調整は物理ボタン(1秒刻み)に任せ、こちらは狙った値に
     // 止めやすい「カチカチした」操作感を優先する
-    const int32_t steps = (int32_t)(this->_dialCarrySec / (float)DIAL_STEP_SEC);
+    const int32_t stepSec = dialStepSec(maxSec);
+    const int32_t steps = (int32_t)(this->_dialCarrySec / (float)stepSec);
     if (steps != 0) {
-        this->_dialCarrySec -= (float)(steps * DIAL_STEP_SEC);
+        this->_dialCarrySec -= (float)(steps * stepSec);
         // 端数のある値から回し始めても刻みの倍数に乗るようにする
         const int32_t before = (int32_t)this->selectedValue();
-        int32_t target =
-            ((before + DIAL_STEP_SEC / 2) / DIAL_STEP_SEC) * DIAL_STEP_SEC;
-        target += steps * DIAL_STEP_SEC;
+        int32_t target = ((before + stepSec / 2) / stepSec) * stepSec;
+        target += steps * stepSec;
 
         // ディテント(DETENT_INTERVAL_SEC の倍数)を跨ぐときは、そこで一度止める。
         // 速く回すと 1 回の処理で複数ステップ進み、境目を飛び越えて

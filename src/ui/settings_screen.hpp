@@ -89,9 +89,6 @@ private:
     uint32_t _lastAdjustMs = 0;
     int _lastStepSec = 1;  // 直近に適用した刻み(画面表示用)
 
-    // ダイヤルの刻み。細かく合わせる用途は物理ボタンに任せ、
-    // ダイヤルは「速く大きく動かす」道具として粗くする
-    static constexpr int32_t DIAL_STEP_SEC = 10;
     // この間隔ちょうどの値に乗ったら振動で知らせる(ロータリーノブのディテント)
     static constexpr int32_t DETENT_INTERVAL_SEC = 5 * 60;
     // ディテント振動の最小間隔。通過頻度が低いのでほぼ間引かず、

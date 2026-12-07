@@ -10,8 +10,34 @@ void PowerMonitor::begin() {
         M5_LOGW("M5PM1 begin failed (%d), falling back to M5.Power",
                 (int)result);
     }
+    if (this->_available) {
+        this->keepRtcPoweredWhileOff();
+    }
     this->_lastPollMs = 0;
     this->poll();
+}
+
+void PowerMonitor::keepRtcPoweredWhileOff() {
+    // StopWatch の RTC(RX8130) と IMU は M5PM1 の LDO 3.3V(L1 レベル)で
+    // 給電されている。既定では電源ボタンのダブルクリックで電源を切ると
+    // この LDO も落ち、RTC は数 µF 程度のバックアップしか持たないため
+    // すぐに時刻が消えて不定値(2088-00-08 など)になる。
+    // LDO の電源保持を有効にして、電源オフ中も RTC に給電し続ける。
+    // 設定は M5PM1 側に残るが、電池を外した後などに備えて毎回書く
+    bool held = false;
+    const m5pm1_err_t readResult = this->_pm1.ldoGetPowerHold(&held);
+    if (readResult == M5PM1_OK && held) {
+        M5_LOGI("PowerMonitor: LDO power hold already enabled");
+        return;
+    }
+    const m5pm1_err_t result = this->_pm1.ldoSetPowerHold(true);
+    if (result == M5PM1_OK) {
+        M5_LOGI("PowerMonitor: LDO power hold enabled (was %s)",
+                readResult == M5PM1_OK ? "off" : "unknown");
+    } else {
+        M5_LOGW("PowerMonitor: failed to enable LDO power hold (%d)",
+                (int)result);
+    }
 }
 
 void PowerMonitor::turnOffLed() {
